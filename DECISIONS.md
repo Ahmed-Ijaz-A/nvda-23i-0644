@@ -52,7 +52,12 @@ Alertmanager does not expand environment variables in its config. Its configurat
   - WSL2 memory: the stack peaks at about 2–3 GB during a retrain on this 16 GB host. If needed, cap it with `%UserProfile%\.wslconfig` `[wsl2] memory=6GB`.
   - Disk: Docker logs are capped (json-file 10m×3) and Prometheus retention is 15d/500MB.
 - **Cloud VM:** not used. Free tiers were compared in the planning phase; local Docker Desktop was judged lower risk for a single 4-hour session (D3 and the plan log).
-## Debugging log
+## D9 Optional subscriber webhooks (added after the core service was complete)
+- **Spec tension:** "Do not spend lab time on a customer UI; a working REST API is the commercial interface." The feature is mostly REST endpoints; `/notify` is a single static HTML file with no framework.
+- **Decoupling:** the agent's only coupling is one `put_nowait` after an ACCEPTED receipt, wrapped in try/except. The notifier has its own thread and its own SQLite file, so a lock or a hang there cannot reach `agent.db` or the submit loop. Prediction, drift and gate logic are unchanged.
+- **Alternative considered:** the notifier polling `agent.db` for SUBMITTED rows. Rejected: it would add a reader on the agent's database during submissions.
+- **Disable rule:** counts consecutive failed *attempts*, N=5. That is a little more than one delivery's worth (4 attempts), so one bad delivery plus one more failure disables the subscription.
+
 ## Risks that materialized
 
 - P3: `pip install mlflow` into the app image hung in dependency resolution against the pinned pandas/numpy; fixed by `mlflow-skinny==3.18.0` in the app (client) and a separate pinned server image. MLflow 3.18 server rejected `Host: mlflow:5000` (403 Invalid Host header) until `--allowed-hosts` was set. A first-model rejection would have left nothing to serve, which led to the bootstrap rule (D5).

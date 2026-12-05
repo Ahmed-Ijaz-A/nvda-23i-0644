@@ -17,12 +17,16 @@ RETRAIN_IN_PROGRESS = Gauge("nvda_retrain_in_progress", "1 while a retraining su
 RETRAIN_BLOCKED = Gauge("nvda_retrain_blocked", "1 while a retrain request waits for enough labels", registry=REGISTRY)
 MODEL_INFO = Gauge("nvda_model_info", "Currently serving model (value 1, version label)", ["version"], registry=REGISTRY)
 EVENTS = Counter("nvda_events_processed_total", "OPEN events processed", registry=REGISTRY)
+NOTIFY_DELIVERIES = Counter("nvda_notify_deliveries_total", "Subscriber webhook delivery attempts (incl. test pings)", ["outcome"], registry=REGISTRY)
+NOTIFY_SUBSCRIPTIONS = Gauge("nvda_notify_subscriptions_active", "Active notification subscriptions", registry=REGISTRY)
 LAST_EVENT_TS = Gauge("nvda_last_event_timestamp_seconds", "Unix time of the last processed event", registry=REGISTRY)
 
 for _s in ("PREDICTED", "ABSTAINED"):
     PREDICTIONS.labels(status=_s)
 for _o in ("promoted", "rejected", "failed"):
     RETRAINS.labels(outcome=_o)
+for _o in ("ok", "failed"):
+    NOTIFY_DELIVERIES.labels(outcome=_o)
 DRIFT.set(0)
 ROLLING_BRIER.set(float("nan"))  # unknown until enough labels mature (a 0 would look like a perfect score)
 

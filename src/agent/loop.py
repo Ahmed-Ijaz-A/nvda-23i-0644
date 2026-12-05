@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from src.notify import service as notify
 from src import drift, policy, runtime
 from src.agent import tools
 from src.agent.client import MarketClient
@@ -192,6 +193,7 @@ class Agent:
                 metrics.PREDICTIONS.labels(status=env["status"]).inc()
                 self._log("SUBMIT", "ACCEPTED", {"event_id": eid}, {"http_status": resp.status, "attempts": n,
                                                                     "receipt_id": self.status["last_receipt_id"]})
+                notify.enqueue(env)  # non-blocking, never raises; delivery happens on the notifier thread
                 return True
             metrics.SUBMISSION_FAILURES.inc()
             if resp.status in TERMINAL:

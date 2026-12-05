@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Purpose: minimal static page to subscribe a webhook to new accepted NVDA predictions. -->
+<html lang="en"><head><meta charset="utf-8"><title>NVDA predictions: get notified</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#1b1b1b}
+ button{font:inherit;padding:.5rem 1rem;cursor:pointer}
+ dialog{max-width:32rem;border:1px solid #999;border-radius:6px}
+ input{width:100%;box-sizing:border-box;font:inherit;padding:.4rem;margin:.4rem 0}
+ code{word-break:break-all;background:#f2f2f2;padding:.1rem .3rem}
+ .err{color:#a40000}
+</style></head><body>
+<h1>NVDA predictions: get notified</h1>
+<p>Get a signed POST with the exact prediction envelope each time a new prediction is accepted. This is not investment advice.</p>
+<button id="open">Get notified</button>
+<dialog id="dlg">
+ <form id="f" method="dialog">
+  <label for="url">Webhook URL (https only)</label>
+  <input id="url" type="url" required placeholder="https://example.com/hook">
+  <button id="sub" type="submit">Subscribe</button> <button type="button" id="close">Close</button>
+ </form>
+ <div id="out" aria-live="polite"></div>
+</dialog>
+<script>
+const dlg=document.getElementById('dlg'),out=document.getElementById('out');
+document.getElementById('open').onclick=()=>{out.textContent='';dlg.showModal()};
+document.getElementById('close').onclick=()=>dlg.close();
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault(); out.textContent='Sending test ping…';
+  const r=await fetch('/subscriptions',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url:document.getElementById('url').value})});
+  const j=await r.json().catch(()=>({}));
+  out.replaceChildren();
+  if(r.status!==201){const p=document.createElement('p');p.className='err';p.textContent='Failed: '+(j.error||r.status);out.append(p);return}
+  const p=document.createElement('p');
+  p.innerHTML='Subscribed. Save these now; the secret is shown only once.<br>ID: <code></code><br>Secret: <code></code><br>Verify <code>X-Signature</code> = <code>sha256=HMAC_SHA256(secret, raw body)</code>. Unsubscribe: <code>DELETE /subscriptions/{id}</code>.';
+  const c=p.querySelectorAll('code'); c[0].textContent=j.id; c[1].textContent=j.secret; out.append(p);
+};
+</script></body></html>

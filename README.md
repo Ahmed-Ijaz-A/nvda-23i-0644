@@ -112,6 +112,36 @@ bash scripts/secret_scan.sh       # fails on tracked tokens/webhooks
 3. Leave the machine awake and on power (DECISIONS D8). No per-event action is needed.
 4. Afterwards, run `bash scripts/export_evidence.sh` to copy redacted logs and the current manifest into `evidence/`. Then run `python scripts/replay_score.py evidence/live/predictions.jsonl <bars.csv>` to compute coverage, accuracy and Brier against the published baseline.
 
+## Optional: "Get notified" webhooks
+
+`GET /notify` serves a static page with a subscribe popup. The API behind it:
+- `POST /subscriptions` with `{"url": "https://..."}` returns 201 `{id, secret}`. The secret is shown once.
+- `DELETE /subscriptions/{id}` returns 204.
+
+After each new **accepted** prediction, subscribers receive a POST whose body is the exact prediction envelope. The header `X-Signature: sha256=<HMAC-SHA256(secret, raw body)>` lets them verify it.
+
+- **Isolation:**
+  - The agent only does a non-blocking in-memory `put_nowait` after a receipt.
+  - Persistence (`/state/notify.db`, separate from the agent DB), DNS and HTTP all run on a separate notifier thread.
+  - A hanging subscriber cannot delay submissions, and a test covers this.
+  - `NOTIFY_ENABLED=false` turns the feature off.
+- **Safety** ([src/notify/](src/notify/)):
+  - Only https URLs are accepted. Every resolved address must be public: loopback, private, link-local, `169.254.169.254` and IPv4-mapped forms are blocked. The check runs again at every send.
+  - No redirects, 5 s timeout, 3 retries with 2/4/8 s backoff.
+  - A subscription is disabled after 5 consecutive failed attempts. Active subscriptions are capped at 20, and subscribing is rate-limited to 5 per IP per 10 min.
+  - A signed test ping is sent on subscribe, and the subscription is created only if the ping returns 2xx.
+  - Logs show subscription id and hostname only, never URLs or secrets.
+- **Metrics:** `nvda_notify_deliveries_total{outcome="ok|failed"}` and `nvda_notify_subscriptions_active`.
+- **Known limits:**
+  - DNS is checked just before the connection rather than pinned, so a fast DNS-rebinding attacker could still race it.
+  - Notifications still in the in-memory queue are lost if the container dies before the notifier persists them, about 1 s.
+  - Secrets are stored in plaintext in the state volume, because they are needed to sign.
+  - There is no auth on `DELETE`; the 128-bit random id acts as the capability.
+
+## Cloud deployment (optional)
+
+See [deploy/aws/RUNBOOK_AWS.md](deploy/aws/RUNBOOK_AWS.md) and [deploy/aws/bootstrap.sh](deploy/aws/bootstrap.sh) for Ubuntu 24.04 on EC2. Before a replay, run `bash scripts/preflight.sh`. It checks stack health and that `MARKET_API_URL` is reachable from inside the app container.
+
 ## Limitations
 
 - **Uncertainty:** daily direction is close to a coin flip. On the holdout the v1 model scored Brier 0.2508, against 0.2464 for the 60-label baseline. That is no skill, and the model is not claimed to have any. Its probabilities sit close to 0.5.
