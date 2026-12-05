@@ -1,0 +1,28 @@
+{
+  "data_sha256": "caf7b14a6b452542791968866b3df28db4b16e582e29d2b844c8854b5a45afd8",
+  "dataset_md5": "41d3fbba2def36ad6d636518432a9d82",
+  "dvc_rev": "data-v1",
+  "holdout": {
+    "end": "2017-02-06",
+    "start": "2016-04-26"
+  },
+  "mlflow_run_id": "7cfbe136303242eaa91b685e2f02c641",
+  "model_family": "logreg_C0.1",
+  "model_sha256": "9c58350b88d2788d8beb4865c3ed7f3d247fd516ffc83f077c1f0bdb5ee7a44f",
+  "model_version": "nvda-9c58350b88d2",
+  "n_train_rows": 987,
+  "trained_through": "2017-02-07",
+  "validation_metrics": {
+    "accuracy": 0.5404040404040404,
+    "balanced_accuracy": 0.5117584745762712,
+    "baseline_brier": 0.24642381542148778,
+    "brier": 0.250781396520321,
+    "logloss": 0.6987742799851073,
+    "n": 198
+  },
+  "walk_forward_brier": {
+    "hgb_d3": 0.264252,
+    "logreg_C0.1": 0.251984,
+    "logreg_C1": 0.253722
+  }
+}

@@ -11,7 +11,7 @@ for tag in data-v1 data-v2; do
   [ "$want" = "$got" ] || { echo "FAIL $tag: md5 $got != $want"; exit 1; }
   echo "OK $tag rows=$(($(wc -l < data/nvda.csv)-1)) md5=$got"
 done
-if command -v docker >/dev/null 2>&1 && docker image inspect mlopsproj-app >/dev/null 2>&1; then
+if command -v docker >/dev/null 2>&1 && docker image inspect nvda-app:dev >/dev/null 2>&1; then
   MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/data:/data:ro" -e ROLL_NO=verify -e MODEL_DIR=/tmp/m \
-    mlopsproj-app python -m src.training.train | python -c "import sys,ast;m=ast.literal_eval(sys.stdin.read());print('train OK',m['model_version'],'data_sha256',m['data_sha256'][:16],'md5',m['dataset_md5'])"
+    nvda-app:dev python -m src.training.train | python -c "import sys,ast;m=ast.literal_eval(sys.stdin.read());print('train OK',m['model_version'],'data_sha256',m['data_sha256'][:16],'md5',m['dataset_md5'])"
 fi

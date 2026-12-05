@@ -1,0 +1,66 @@
+[
+  {
+    "metrics": {
+      "holdout_accuracy": 0.5604838709677419,
+      "holdout_balanced_accuracy": 0.5053025783787366,
+      "holdout_baseline_brier": 0.24650827451293275,
+      "holdout_brier": 0.24442610288175115,
+      "holdout_logloss": 0.6817032917399357,
+      "holdout_n": 248.0,
+      "wf_brier_hgb_d3": 0.265169,
+      "wf_brier_logreg_C0.1": 0.253871,
+      "wf_brier_logreg_C1": 0.255789
+    },
+    "params": {
+      "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+      "dataset_md5": "17eca3c1eff911c0870caa6cc8b5cf2d",
+      "dvc_rev": "data-v2",
+      "holdout_frac": "0.2",
+      "model_family": "logreg_C0.1",
+      "n_train_rows": "1239",
+      "trained_through": "2018-02-07",
+      "wf_splits": "5"
+    },
+    "run_id": "ae90837969c34f708fa34d33e7dca486",
+    "run_name": "nvda-ee6548fc548e-rejected",
+    "status": "FINISHED",
+    "tags": {
+      "incumbent": "nvda-9c58350b88d2",
+      "model_sha256": "ee6548fc548eb8fed155ac5f922da0de962cde3761dd4a6ed67c7d7168fc47a4",
+      "model_version": "nvda-ee6548fc548e",
+      "outcome": "rejected"
+    }
+  },
+  {
+    "metrics": {
+      "holdout_accuracy": 0.5404040404040404,
+      "holdout_balanced_accuracy": 0.5117584745762712,
+      "holdout_baseline_brier": 0.24642381542148778,
+      "holdout_brier": 0.250781396520321,
+      "holdout_logloss": 0.6987742799851073,
+      "holdout_n": 198.0,
+      "wf_brier_hgb_d3": 0.264252,
+      "wf_brier_logreg_C0.1": 0.251984,
+      "wf_brier_logreg_C1": 0.253722
+    },
+    "params": {
+      "data_sha256": "caf7b14a6b452542791968866b3df28db4b16e582e29d2b844c8854b5a45afd8",
+      "dataset_md5": "41d3fbba2def36ad6d636518432a9d82",
+      "dvc_rev": "data-v1",
+      "holdout_frac": "0.2",
+      "model_family": "logreg_C0.1",
+      "n_train_rows": "987",
+      "trained_through": "2017-02-07",
+      "wf_splits": "5"
+    },
+    "run_id": "7cfbe136303242eaa91b685e2f02c641",
+    "run_name": "nvda-9c58350b88d2-promoted",
+    "status": "FINISHED",
+    "tags": {
+      "incumbent": "None",
+      "model_sha256": "9c58350b88d2788d8beb4865c3ed7f3d247fd516ffc83f077c1f0bdb5ee7a44f",
+      "model_version": "nvda-9c58350b88d2",
+      "outcome": "promoted"
+    }
+  }
+]

@@ -7,3 +7,4 @@ uvicorn
 prometheus-client
 pytest
 httpx
+mlflow-skinny==3.18.0
