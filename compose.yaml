@@ -1,7 +1,23 @@
 # Purpose: service stubs (app, mlflow, prometheus, alertmanager, grafana, mock-market). Fill in P1/P3/P5.
 # Rules: pinned image tags, restart: unless-stopped, named volumes, healthchecks, bounded logs.
 services:
-  # app (P1): build ., ports 8000, env_file .env, volumes state/evidence/models/./data:/data:ro
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - ./data:/data:ro
+      - state:/state
+      - evidence:/evidence
+      - models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
   # mlflow (P3): pinned image, volume mlflow
   prometheus:
     image: prom/prometheus:v3.16.0
@@ -16,7 +32,7 @@ services:
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports: ["9090:9090"]
-    depends_on: [alertmanager]
+    depends_on: [alertmanager, app]
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
   alertmanager:
     image: prom/alertmanager:v0.35.1
