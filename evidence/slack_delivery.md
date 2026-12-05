@@ -13,5 +13,8 @@ Alertmanager's own counters after the run (`p5_rehearsal/alertmanager_slack_coun
 
 The webhook URL is injected from `.env` through a file (`api_url_file`); it appears nowhere in this repository or in logs.
 
-**Slack-side proof (screenshot of the channel with workspace/webhook details redacted): TO ADD BY THE STUDENT** — the
-agent cannot see Slack. Save it as `evidence/slack_alert.png` and reference it here.
+**Slack-side proof:** [slack_alert.png](slack_alert.png), a screenshot of the private channel `#nvda-alerts`. It shows:
+- the manual test delivery (FIRING and RESOLVED, 11:25);
+- the rehearsal alerts from the stack, delivered through Alertmanager: `[FIRING] NvdaDataValidationFailure` and `[FIRING]`/`[RESOLVED] NvdaDriftDetected` at 12:57 (local time, UTC+5), and `[RESOLVED] NvdaDataValidationFailure` at 13:07.
+
+These match the P5 rehearsal (malformed bar at event 5, volume shift from event 8). No webhook URL appears in the image.
