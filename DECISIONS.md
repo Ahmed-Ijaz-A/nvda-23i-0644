@@ -44,6 +44,14 @@ Needs >= 400 labeled transitions in total and >= 20 labels matured after the ser
 ## D7 Alertmanager Slack secret injection (P5)
 Alertmanager does not expand environment variables in its config. Its configuration documents `api_url_file` (webhook read from a file); `amtool check-config` on the pinned v0.35.1 accepted it. The container entrypoint writes `$SLACK_WEBHOOK_URL` (passed only to this container, from `.env`) to `/tmp/slack_url` before starting Alertmanager, so the URL is in no committed file and no log. Two alerts: `NvdaDataValidationFailure` (`increase(nvda_data_validation_failures_total[10m]) > 0`) and `NvdaDriftDetected` (`nvda_drift_detected == 1`). Rehearsal result: both fired, Alertmanager sent 3 Slack notifications with no failures (`evidence/slack_delivery.md`).
 ## D8 Durability and host risks — summary of PLAN.md section 4b
+- **State that must survive:** the SQLite agent state (`state` volume: events, bars, outbox, kv incl. blocked retrain requests), evidence JSONL (`evidence` volume, fsync per line), models plus the atomic `current.json` pointer (`models` volume), MLflow db and artifacts (`mlflow` volume). All are named volumes, so `docker compose down` (without `-v`) keeps them. Verified by `scripts/durability_check.sh`, results in `evidence/durability/durability_check.md`.
+- **Restart safety:** every service has `restart: unless-stopped`. The agent persists an envelope before sending and on restart resends the identical stored envelope (idempotent on `(session_id, event_id)`). An in-flight training subprocess dies with the container; on restart the persisted request is re-evaluated, and the incumbent keeps serving until a promotion passes.
+- **Host risks (Windows + Docker Desktop, the machine this runs on):**
+  - Sleep/hibernate pauses the WSL2 VM and so all containers. During replay, set Power & sleep to "Never" while on AC power. A missed OPEN window cannot be recovered; the agent resumes at the next event.
+  - Docker Desktop must start on login ("Start Docker Desktop when you sign in"). Otherwise a reboot means no service until someone logs in. This stays a manual dependency (assumption: no unattended reboot during the session).
+  - WSL2 memory: the stack peaks at about 2–3 GB during a retrain on this 16 GB host. If needed, cap it with `%UserProfile%\.wslconfig` `[wsl2] memory=6GB`.
+  - Disk: Docker logs are capped (json-file 10m×3) and Prometheus retention is 15d/500MB.
+- **Cloud VM:** not used. Free tiers were compared in the planning phase; local Docker Desktop was judged lower risk for a single 4-hour session (D3 and the plan log).
 ## Debugging log
 ## Risks that materialized
 
