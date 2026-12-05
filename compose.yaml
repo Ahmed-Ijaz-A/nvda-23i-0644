@@ -1,20 +1,36 @@
 # Purpose: service stubs (app, mlflow, prometheus, alertmanager, grafana, mock-market). Fill in P1/P3/P5.
 # Rules: pinned image tags, restart: unless-stopped, named volumes, healthchecks, bounded logs.
 services:
-  app:
-    build: .
-    # ports: ["8000:8000"]   env_file: .env   volumes: state, evidence, models, ./data:/data:ro
-  mlflow:
-    # image: pinned tag   volume: mlflow
+  # app (P1): build ., ports 8000, env_file .env, volumes state/evidence/models/./data:/data:ro
+  # mlflow (P3): pinned image, volume mlflow
   prometheus:
-    # image: pinned tag   config: monitoring/prometheus/   retention-capped
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=500MB
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [alertmanager]
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
   alertmanager:
-    # image: pinned tag   entrypoint writes $SLACK_WEBHOOK_URL to a file; config uses api_url_file
-  grafana:
-    # image: pinned tag   provisioning: monitoring/grafana/
-  mock-market:
-    profiles: ["mock"]
-    # build: ./mock_market   test tool only
+    image: prom/alertmanager:v0.35.1
+    restart: unless-stopped
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:?set SLACK_WEBHOOK_URL in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['printf "%s" "$$SLACK_WEBHOOK_URL" > /tmp/slack_url && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager']
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["9093:9093"]
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  # grafana (P5): pinned image, provisioning from monitoring/grafana/
+  # mock-market (P4): profile "mock", build ./mock_market, test tool only
 volumes:
   state: {}
   evidence: {}

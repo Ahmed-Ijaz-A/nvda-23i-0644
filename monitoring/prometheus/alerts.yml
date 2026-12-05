@@ -1,1 +1,12 @@
-# Purpose: alert rules for data-quality failures and drift — P5.
+# Purpose: alert rules for data-quality failures and drift (metric names fixed by the spec).
+groups:
+  - name: nvda
+    rules:
+      - alert: NvdaDataValidationFailure
+        expr: increase(nvda_data_validation_failures_total[10m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Invalid market data was rejected (nvda_data_validation_failures_total increased)"}
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        labels: {severity: warning}
+        annotations: {summary: "Drift detected; automatic retraining requested"}

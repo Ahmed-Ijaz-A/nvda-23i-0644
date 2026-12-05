@@ -1,1 +1,14 @@
-# Purpose: route alerts to Slack via api_url_file (no env expansion in Alertmanager) — P5.
+# Purpose: route alerts to Slack. Webhook is read from a file (Alertmanager does not expand env vars).
+route:
+  receiver: slack
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url_file: /tmp/slack_url
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
