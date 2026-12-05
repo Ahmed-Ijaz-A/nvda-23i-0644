@@ -8,6 +8,24 @@ A self-operating service that predicts `P(next close > close)` for NVDA. In repl
 - Exported evidence: [evidence/](evidence/)
 - AI log: [prompts.jsonl](prompts.jsonl) and [docs/AI_LOG.md](docs/AI_LOG.md)
 
+## Live deployment (AWS EC2, for evaluation)
+
+The service runs on EC2 at Elastic IP `13.237.114.143`. All links are plain http and need no login:
+
+| What | Link |
+|---|---|
+| Agent status | http://13.237.114.143:8000/agent/status |
+| Readiness / served model | http://13.237.114.143:8000/ready |
+| Latest prediction | http://13.237.114.143:8000/prediction/latest |
+| Prometheus metrics (raw) | http://13.237.114.143:8000/metrics |
+| Notification page | http://13.237.114.143:8000/notify |
+| Grafana dashboard | http://13.237.114.143:3000/d/nvda-ops |
+| MLflow | http://13.237.114.143:5000 |
+| Prometheus alerts | http://13.237.114.143:9090/alerts |
+| Alertmanager | http://13.237.114.143:9093 |
+
+Deployment steps are in [deploy/aws/RUNBOOK_AWS.md](deploy/aws/RUNBOOK_AWS.md). The instance runs in offline mode until the instructor announces the replay, then switches to replay mode with a configuration-only change.
+
 ## Quickstart
 
 You need Docker with Compose v2, plus `git` and `dvc` to fetch the data.
