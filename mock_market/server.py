@@ -64,9 +64,10 @@ def build(real=None, n_events=10, seed=7, deadline_seconds=90, poll_seconds=5, m
     if drift:
         truth = scenarios.apply_drift(truth, start + int(drift["from_event"]), drift.get("ret_shift", 0.0),
                                       drift.get("vol_mult", 1.0), drift.get("volume_mult", 1.0))
+    mal = {int(k): v for k, v in (malform or {}).items()}  # validate before touching live state
     S.clear()
     S.update(truth=truth, start=start, n=n_events, k=0, phase="WAITING", deadline=None, deadline_seconds=deadline_seconds,
-             poll_seconds=poll_seconds, malform={int(k): v for k, v in (malform or {}).items()},
+             poll_seconds=poll_seconds, malform=mal,
              race=set(race_events or []), evidence_seconds=evidence_seconds, evidence_deadline=None,
              evidence_closed=False, faults={}, preds={}, pred_log=[], ev={}, ev_log=[])
 

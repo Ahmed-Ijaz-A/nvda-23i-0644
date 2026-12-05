@@ -5,27 +5,38 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 
+import logging
+import threading
+
+from src import runtime
+from src.agent.client import MarketClient
+from src.agent.evidence import Evidence
+from src.agent.loop import Agent
+from src.agent.state import State
 from src.config import load_config
 from src.serving import metrics
-from src.training import registry
 from src.training.train import train
 
 cfg = load_config()
-state = {"model": None, "manifest": None, "latest_prediction": None}
-
-
-def reload_model() -> None:
-    loaded = registry.load_current(cfg.model_dir)
-    state["model"], state["manifest"] = loaded if loaded else (None, None)
+state = runtime.state
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    reload_model()
+    runtime.ensure_model(cfg.model_dir)
     if state["model"] is None and os.path.exists(cfg.dataset_path):
         train(cfg.dataset_path, cfg.model_dir)  # first boot: build the offline model
-        reload_model()
+        runtime.ensure_model(cfg.model_dir)
+    stop = threading.Event()
+    if cfg.data_mode == "replay":  # offline never contacts the instructor API
+        st = State(cfg.state_path)
+        agent = Agent(cfg, MarketClient(cfg.market_api_url, cfg.market_api_token), st, Evidence(cfg, st))
+        threading.Thread(target=agent.run_forever, args=(stop,), name="agent", daemon=True).start()
+        logging.getLogger("agent").info("replay listener started")
+    else:
+        state["agent"]["state"] = "OFFLINE"
     yield
+    stop.set()
 
 
 app = FastAPI(title="NVDA Market Intelligence", lifespan=lifespan)
@@ -53,8 +64,7 @@ def prediction_latest():
 @app.get("/agent/status")
 def agent_status():
     version = state["manifest"]["model_version"] if state["manifest"] else None
-    return {"roll_no": cfg.roll_no, "last_event_id": None, "state": "IDLE", "last_action": None,
-            "model_version": version, "drift_detected": False, "last_receipt_id": None}
+    return {"roll_no": cfg.roll_no, **state["agent"], "model_version": version}
 
 
 @app.get("/metrics")

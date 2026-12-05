@@ -1,0 +1,12 @@
+# Purpose: overlay for local replay rehearsal: app in replay mode + mock instructor API. Use project name nvda-mock.
+services:
+  app:
+    env_file: [.env, mock.env]
+    depends_on: [mock-market]
+  mock-market:
+    image: nvda-app:dev
+    restart: unless-stopped
+    command: ["uvicorn", "mock_market.server:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment: {MOCK_CSV: /data/nvda.csv, MOCK_TOKEN: mock-token, MOCK_ROLL_NO: "23I-0644", MOCK_SESSION_ID: mock-01}
+    volumes: ["./data:/data:ro"]
+    ports: ["9000:9000"]

@@ -9,6 +9,6 @@ up:
 down:
 	docker compose down
 mock-replay:
-	@echo "TODO P4: run mock scenario end-to-end"
+	bash scripts/mock_replay.sh
 export-evidence:
 	bash scripts/export_evidence.sh

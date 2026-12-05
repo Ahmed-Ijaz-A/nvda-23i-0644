@@ -2,7 +2,10 @@
 
 Purpose: alternatives, risks, debugging and policy rationale (graded: justified decisions). Filled as work proceeds; D3 is filled at plan time.
 
-## D1 Orchestration (in-process agent thread + training subprocess) — TODO justify
+## D1 Orchestration (P4): one in-process agent thread (+ training subprocess in P5)
+Alternatives: separate worker container (extra image, IPC for shared state, a second thing to keep alive) vs. in-process thread. Chosen: a daemon thread started by the API's lifespan when `DATA_MODE=replay`; offline never creates it, so offline cannot contact the instructor API. Training will run as a subprocess (P5) so polling is never blocked.
+Decision protocol per OPEN event: (1) `/v1/session`, (2) `/v1/bars`, discard and re-poll if session/event/as_of differ, (3) archive the raw snapshot, (4) validate, (5) drift check, (6) predict or abstain, (7) `INSERT OR IGNORE` the exact envelope into SQLite (primary key session+event = at most one decision), (8) POST it; on timeout/429/503 resend the *stored* envelope until the deadline, on 401/403/409/422 stop (no blind retry). A restart finds any `DECIDED` row and resends it unchanged. Central evidence is queued in a SQLite outbox and drained only after the prediction path, so uploads never delay a forecast.
+Choices worth knowing: any invalid row in a snapshot abstains the event with `INVALID_DATA` (we never repair or impute; clean rows are still kept in the history table, latest snapshot authoritative per date); a poll failure is logged once per distinct failure, not once per poll (found when an outage wrote 217 identical lines in a rehearsal); labels are settled only when the target bar is visible in a valid snapshot.
 ## D2 Model family, features, evaluation (P3)
 - **Task:** P(next close > close). Features (8, all scale-free, past-only): 1/5/10-day log return, 10-day return volatility, log volume vs 20-day mean, (high-low)/close, (close-open)/open, close position in the day's range. Scale-free so a price-level jump (split-adjustment basis, PLAN A1) cannot shift inputs.
 - **Candidates:** logistic regression (C=0.1, C=1) and a small HistGradientBoosting (depth 3). Chosen by mean **expanding-window walk-forward Brier** on the older 80% of labeled rows only; the newest 20% is a never-fitted holdout (HOLDOUT_FRAC). Brier because the replay score is Brier vs a prior-fraction baseline.
@@ -33,3 +36,4 @@ Promotion = atomic rename of `current.json`; the old pointer is kept as `previou
 ## Risks that materialized
 
 - P3: `pip install mlflow` into the app image hung in dependency resolution against the pinned pandas/numpy; fixed by `mlflow-skinny==3.18.0` in the app (client) and a separate pinned server image. MLflow 3.18 server rejected `Host: mlflow:5000` (403 Invalid Host header) until `--allowed-hosts` was set. A first-model rejection would have left nothing to serve, which led to the bootstrap rule (D5).
+- P4: the mock cleared its own state before validating a bad config, so one malformed request left every later call as HTTP 500 (found in the first Docker rehearsal; fixed to validate first). Bash `${1:-{...}}` split my JSON default; use a separate variable.
