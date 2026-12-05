@@ -163,3 +163,5 @@ JSON Lines, one object per substantive AI turn, keys exactly: `id` (`P001`…), 
 ## Plan log (evolution)
 
 - P0: initial plan written from the full spec; old tutorial scaffold (Airflow/k8s/notebooks/serving) removed, backed up outside the repo.
+- P1: walking skeleton built; v1 model reloads after restart.
+- P2: DVC remote is a git-tracked local store (dvc-store/); needed `dvc-store/** -text` in .gitattributes because Windows autocrlf corrupted blobs on clone (md5 mismatch). Verified by scripts/verify_clean_clone.sh.
