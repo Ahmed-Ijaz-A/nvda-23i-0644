@@ -6,6 +6,12 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/Ahmed-Ijaz-A/nvda-23i-0644.git}"
 APP_DIR="${APP_DIR:-$HOME/nvda-23i-0644}"
 
+# 0) 4 GB swap file (persists across reboots): a memory spike during image build/retrain slows down instead of OOM-killing
+if ! swapon --show | grep -q /swapfile; then
+  sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 # 1) Docker Engine + compose plugin from Docker's official apt repository (docs.docker.com/engine/install/ubuntu)
 if ! command -v docker >/dev/null 2>&1; then
   sudo apt-get update -y
