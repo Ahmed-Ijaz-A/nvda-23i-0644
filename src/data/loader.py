@@ -29,3 +29,15 @@ def df_to_bars(df: pd.DataFrame) -> list[dict]:
          "close": float(r.close), "volume": int(r.volume)}
         for r in df.itertuples()
     ]
+
+
+def dvc_md5(dataset_path: str):
+    """md5 recorded in <dataset>.dvc (the DVC snapshot id), or None if untracked."""
+    try:
+        with open(dataset_path + ".dvc", encoding="utf-8") as f:
+            for line in f:
+                if line.strip().startswith("- md5:"):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None

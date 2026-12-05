@@ -7,7 +7,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.config import load_config
-from src.data.loader import data_sha256, df_to_bars, load_csv
+from src.data.loader import data_sha256, df_to_bars, dvc_md5, load_csv
+from src.data.validation import validate_bars
 from src.features import training_frame
 from src.training import registry
 
@@ -20,6 +21,9 @@ def _model():
 
 def train(dataset_path: str, model_dir: str) -> dict:
     df = load_csv(dataset_path)
+    bad = validate_bars(df_to_bars(df))
+    if not bad.ok:
+        raise ValueError(f"training data failed validation: {sorted(bad.codes)}")
     x, y = training_frame(df)
     cut = int(len(x) * (1 - HOLDOUT_FRAC))
     m = _model().fit(x.iloc[:cut], y.iloc[:cut])
@@ -37,6 +41,7 @@ def train(dataset_path: str, model_dir: str) -> dict:
         # latest observation date used in fitting: the close that labels the last labeled row
         "trained_through": str(df["date"].iloc[-1]),
         "data_sha256": data_sha256(df_to_bars(df)),
+        "dataset_md5": dvc_md5(dataset_path),  # DVC content hash of the tracked snapshot
         "n_train_rows": int(len(x)),
         "validation_metrics": metrics,
     })
