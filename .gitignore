@@ -1,0 +1,20 @@
+# Purpose: keep secrets, raw data, caches and local state out of Git.
+.env
+*.env.local
+secrets/
+data/*.csv
+data/raw/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+mlruns/
+mlartifacts/
+*.db
+models/*/
+state/
+# DVC: keep .dvc/config and *.dvc; ignore local cache unless the packaged-cache option is chosen (see DECISIONS D3)
+/.dvc/tmp
+/.dvc/cache

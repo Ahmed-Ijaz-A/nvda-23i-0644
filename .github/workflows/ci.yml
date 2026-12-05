@@ -1,0 +1,4 @@
+# Purpose: CI stub — pytest + docker build on push; publish to GHCR on main (fill in P6; GITHUB_TOKEN only).
+name: ci
+on: [push]
+jobs: {}

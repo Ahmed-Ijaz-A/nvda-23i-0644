@@ -1,0 +1,9 @@
+# Purpose: keep build context small and secret-free.
+.git
+.venv
+.env
+data/*.csv
+mlruns
+__pycache__
+.pytest_cache
+evidence

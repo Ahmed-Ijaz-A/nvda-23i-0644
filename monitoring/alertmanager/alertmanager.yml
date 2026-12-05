@@ -1,0 +1,1 @@
+# Purpose: route alerts to Slack via api_url_file (no env expansion in Alertmanager) — P5.
