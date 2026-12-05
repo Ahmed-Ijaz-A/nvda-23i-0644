@@ -1,0 +1,14 @@
+[
+ {
+  "alertname": "NvdaDataValidationFailure",
+  "severity": "warning",
+  "firing_from_utc": "2026-12-05T07:56:58Z",
+  "firing_to_utc": "2026-12-05T08:01:43Z"
+ },
+ {
+  "alertname": "NvdaDriftDetected",
+  "severity": "warning",
+  "firing_from_utc": "2026-12-05T07:57:43Z",
+  "firing_to_utc": "2026-12-05T07:57:58Z"
+ }
+]

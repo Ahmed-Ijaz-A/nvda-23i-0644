@@ -167,3 +167,4 @@ JSON Lines, one object per substantive AI turn, keys exactly: `id` (`P001`…), 
 - P2: DVC remote is a git-tracked local store (dvc-store/); needed `dvc-store/** -text` in .gitattributes because Windows autocrlf corrupted blobs on clone (md5 mismatch). Verified by scripts/verify_clean_clone.sh.
 - P3: MLflow server in its own pinned image, client is mlflow-skinny; bootstrap promotion rule added (DECISIONS D5). Ran well past its 25-minute box because Docker downloads were ~300 kB/s.
 - P4: agent loop, SQLite state/outbox, idempotent submit, JSONL traces, mock + Docker rehearsal (scripts/mock_replay.sh).
+- P5: drift detector (empirical-null design after measuring a textbook KS test at 24% false alerts on real NVDA), auto-retrain subprocess with blocked/resume, Grafana 12.4.16 (13.3.2 could not render panels), full-stack Docker rehearsal with real Slack delivery. Running ~45 min over plan cumulatively; remaining: CI/GHCR (P6), durability (P7), challenge, final docs.

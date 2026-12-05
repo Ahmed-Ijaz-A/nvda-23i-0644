@@ -63,7 +63,21 @@ services:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports: ["9093:9093"]
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-  # grafana (P5): pinned image, provisioning from monitoring/grafana/
+  grafana:
+    image: grafana/grafana:12.4.16
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # evaluator can open the dashboard read-only without a login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
   # mock-market (P4): profile "mock", build ./mock_market, test tool only
 volumes:
   state: {}

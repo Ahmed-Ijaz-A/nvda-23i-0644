@@ -1,0 +1,107 @@
+{
+ "Data quality: rejected snapshots (last 1h) :: increase(nvda_data_validation_failures_total[1h])": {
+  "series": 1,
+  "sample": [
+   "1.0587355109764383"
+  ]
+ },
+ "Data quality: validation failures over time :: nvda_data_validation_failures_total": {
+  "series": 1,
+  "sample": [
+   "1"
+  ]
+ },
+ "Drift detected now (0/1) :: nvda_drift_detected": {
+  "series": 1,
+  "sample": [
+   "0"
+  ]
+ },
+ "Drift statistic / its threshold (1 = alert line) :: nvda_drift_statistic_to_threshold": {
+  "series": 1,
+  "sample": [
+   "0.45299310085323813"
+  ]
+ },
+ "Rolling Brier (last matured forecasts) :: nvda_rolling_brier": {
+  "series": 1,
+  "sample": [
+   "0"
+  ]
+ },
+ "Rolling Brier (last matured forecasts) :: vector(0.25)": {
+  "series": 1,
+  "sample": [
+   "0.25"
+  ]
+ },
+ "Rolling Brier (last matured forecasts) :: vector(0.30)": {
+  "series": 1,
+  "sample": [
+   "0.3"
+  ]
+ },
+ "Submissions: accepted records by status :: nvda_predictions_total": {
+  "series": 2,
+  "sample": [
+   "26",
+   "1"
+  ]
+ },
+ "Submissions: failed attempts :: nvda_submission_failures_total": {
+  "series": 1,
+  "sample": [
+   "0"
+  ]
+ },
+ "Events processed / matured labels :: nvda_events_processed_total": {
+  "series": 1,
+  "sample": [
+   "27"
+  ]
+ },
+ "Events processed / matured labels :: nvda_labels_matured": {
+  "series": 1,
+  "sample": [
+   "28"
+  ]
+ },
+ "Latency: p95 event processing (15m) :: histogram_quantile(0.95, sum(increase(nvda_prediction_latency_seconds_bucket[15m])) by (le))": {
+  "series": 1,
+  "sample": [
+   "2.095"
+  ]
+ },
+ "Latency: p95 event processing (15m) :: sum(increase(nvda_prediction_latency_seconds_sum[15m]))/sum(increase(nvda_prediction_latency_seconds_count[15m]))": {
+  "series": 1,
+  "sample": [
+   "0.7504891547778243"
+  ]
+ },
+ "Model lifecycle: retrains by outcome :: nvda_model_retrains_total": {
+  "series": 3,
+  "sample": [
+   "1",
+   "0",
+   "0"
+  ]
+ },
+ "Retrain in progress / blocked :: nvda_retrain_in_progress": {
+  "series": 1,
+  "sample": [
+   "0"
+  ]
+ },
+ "Retrain in progress / blocked :: nvda_retrain_blocked": {
+  "series": 1,
+  "sample": [
+   "0"
+  ]
+ },
+ "Serving model version :: nvda_model_info": {
+  "series": 1,
+  "sample": [
+   "1"
+  ]
+ }
+}

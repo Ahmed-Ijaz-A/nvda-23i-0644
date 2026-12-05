@@ -109,5 +109,9 @@ def train(dataset_path: str, model_dir: str) -> dict:
 if __name__ == "__main__":
     cfg = load_config()
     r = train(cfg.dataset_path, cfg.model_dir)
-    print(json.dumps({k: r[k] for k in ("outcome", "incumbent", "mlflow_run_id")} | {"manifest": r["manifest"]},
+    slim = {k: r[k] for k in ("outcome", "incumbent", "mlflow_run_id", "manifest", "details")}
+    if os.getenv("TRAIN_RESULT_PATH"):  # the agent's retrain subprocess hands its result back through this file
+        with open(os.environ["TRAIN_RESULT_PATH"], "w", encoding="utf-8") as f:
+            json.dump(slim, f, default=str)
+    print(json.dumps({k: slim[k] for k in ("outcome", "incumbent", "mlflow_run_id")} | {"manifest": r["manifest"]},
                      indent=2, default=str))

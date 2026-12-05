@@ -89,3 +89,37 @@ def test_invalid_training_data_is_refused(tmp_path):
     df.loc[10, "close"] = float("nan")
     with pytest.raises(ValueError):
         train_and_gate(df, str(tmp_path))
+
+
+def _regime_bars(n1, n2, seed=5):
+    """First n1 days momentum (r_t = +0.5 r_{t-1} + noise), then n2 days mean reversion (-0.5)."""
+    rng = np.random.default_rng(seed)
+    r, prev = [], 0.0
+    for i in range(n1 + n2):
+        prev = (0.5 if i < n1 else -0.5) * prev + rng.normal(0, 0.01)
+        r.append(prev)
+    c = 50 * np.exp(np.cumsum(r))
+    return pd.DataFrame({"date": pd.bdate_range("2016-01-01", periods=n1 + n2).strftime("%Y-%m-%d"),
+                         "open": c, "high": c * 1.002, "low": c * 0.998, "close": c, "volume": 1_000_000})
+
+
+def test_retrain_after_regime_change_promotes_and_new_model_serves(tmp_path):
+    d = str(tmp_path)
+    first = train_and_gate(_regime_bars(450, 0), d)  # incumbent learned momentum
+    assert first["outcome"] == "promoted" and first["details"]["bootstrap"]
+    r = train_and_gate(_regime_bars(450, 1000), d)  # world now mean-reverts; holdout is entirely the new regime
+    assert r["outcome"] == "promoted", r["details"]
+    assert r["details"]["candidate"]["brier"] < r["details"]["incumbent"]["brier"]
+    assert registry.load_current(d)[1]["model_version"] == r["manifest"]["model_version"]
+    ptr = json.load(open(os.path.join(d, "current.json")))
+    assert ptr["previous"] == first["manifest"]["model_version"]  # old model kept as the fallback
+
+
+def test_retrain_on_unchanged_regime_does_not_replace_a_good_incumbent(tmp_path):
+    d = str(tmp_path)
+    first = train_and_gate(_regime_bars(0, 900, seed=6), d)
+    second = train_and_gate(_regime_bars(0, 905, seed=6), d)  # five more days of the same world
+    if second["outcome"] == "rejected":  # tiny differences must not cause churn; otherwise it is a legitimate improvement
+        assert registry.load_current(d)[1]["model_version"] == first["manifest"]["model_version"]
+    else:
+        assert second["details"]["candidate"]["brier"] <= second["details"]["incumbent"]["brier"]

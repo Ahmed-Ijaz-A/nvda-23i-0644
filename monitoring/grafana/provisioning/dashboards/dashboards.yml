@@ -1,1 +1,7 @@
-# Purpose: provision dashboard from monitoring/grafana/dashboards — P5.
+# Purpose: load dashboards from the mounted folder at start.
+apiVersion: 1
+providers:
+  - name: nvda
+    type: file
+    allowUiUpdates: false
+    options: {path: /var/lib/grafana/dashboards}

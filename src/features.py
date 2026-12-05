@@ -2,6 +2,8 @@
 import numpy as np
 import pandas as pd
 
+from src import policy
+
 FEATURES = ["r1", "r5", "r10", "vol10", "vol_ratio", "range", "body", "close_pos"]
 
 
@@ -28,6 +30,8 @@ def make_labels(df: pd.DataFrame) -> pd.Series:
     nxt = df["close"].shift(-1)
     y = (nxt > df["close"]).astype(float)
     y[nxt.isna()] = np.nan
+    gap = (pd.to_datetime(df["date"]).shift(-1) - pd.to_datetime(df["date"])).dt.days
+    y[gap > policy.LABEL_MAX_GAP_DAYS] = np.nan  # the next bar is not the next session (missing/invalid bar between)
     y.index = df["date"]
     return y
 

@@ -41,12 +41,14 @@ class Evidence:
         rec = {"timestamp_utc": utcnow(), "roll_no": self.cfg.roll_no, "session_id": session_id, "event_id": event_id,
                "action": action, "outcome": outcome, "model_version": model_version, "details": details}
         self._append("agent_events.jsonl", rec)
+        eid = None
         if central and self.cfg.data_mode == "replay":
             n = self.state.next_n(f"ev:{event_id}:{action}")
             eid = f"{event_id or 'session'}-{action.lower()}-{n}"[:128]
             self.state.enqueue(eid, {"schema_version": "1.0", "roll_no": self.cfg.roll_no, "session_id": session_id,
                                      "event_id": event_id, "evidence_id": eid, "timestamp_utc": rec["timestamp_utc"],
                                      "action": action, "outcome": outcome, "model_version": model_version, "details": details})
+        return eid
 
     def receipt_record(self, payload, resp, error=None):
         self._append("agent_receipts.jsonl", {"payload": payload, "http_status": resp.status,

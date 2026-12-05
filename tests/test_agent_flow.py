@@ -66,3 +66,42 @@ def test_api_outage_is_logged_once_not_per_poll(make_harness):
     assert len(errs) == 1
     h.agent.step()  # recovered
     assert any(a["outcome"] == "SESSION_POLL_RECOVERED" for a in h.lines("agent_events.jsonl"))
+
+
+def test_drift_triggers_blocked_then_resumed_retrain_while_polling_continues(mock_url, bars, model_dir, tmp_path):
+    import shutil
+    import time
+
+    from mock_market import server as mock
+    from tests.conftest import Harness
+    mdir = str(tmp_path / "models")
+    shutil.copytree(model_dir, mdir)  # this test promotes/rejects: keep the shared fixture untouched
+    mock.build(real=bars, warmup=700, n_events=28, deadline_seconds=60, drift={"from_event": 4, "volume_mult": 8})
+    h = Harness(mock_url, bars, mdir, tmp_path)
+    run_session(h, 28)
+    for _ in range(200):  # let the retrain subprocess finish (the loop keeps polling meanwhile)
+        h.agent.step()
+        if h.agent.training is None and not h.agent.state.kv_get("retrain"):
+            break
+        time.sleep(0.5)
+    for _ in range(3):
+        h.agent.step()
+    r = h.received()
+    ev = r["evidence"]
+    by = lambda a, o=None: [e for e in ev if e["action"] == a and (o is None or e["outcome"] == o)]
+    assert by("DRIFT_CHECK", "DETECTED")
+    blocked, resumed = by("RETRAIN_REQUESTED", "BLOCKED_INSUFFICIENT_LABELS"), by("RETRAIN_REQUESTED", "RESUMED_SUFFICIENT_LABELS")
+    assert blocked and resumed and resumed[0]["timestamp_utc"] >= blocked[0]["timestamp_utc"]
+    trigger_ids = {e["evidence_id"] for e in by("DRIFT_CHECK", "DETECTED")}
+    assert blocked[0]["details"]["trigger_evidence_id"] in trigger_ids  # request cites the alert that caused it
+    assert blocked[0]["details"]["sufficiency"]["new_labels"] < blocked[0]["details"]["sufficiency"]["min_new_labels"]
+    assert by("TRAIN", "STARTED") and by("TRAIN", "COMPLETED") and by("QUALITY_CHECK")
+    assert by("PROMOTE") or by("REJECT")  # one real, gated outcome
+    outcome = (by("PROMOTE") or by("REJECT"))[0]
+    if by("PROMOTE"):
+        assert outcome["details"]["new_model_is_serving"] is True
+    else:
+        assert outcome["details"]["incumbent_still_serving"]
+    # polling and predicting never stopped: one prediction per event, all 28
+    assert len(r["predictions"]) == 28 and all(p["status"] == "PREDICTED" for p in r["predictions"])
+    assert any(p["drift_detected"] for p in r["predictions"])

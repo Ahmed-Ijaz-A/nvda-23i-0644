@@ -1,14 +1,23 @@
 """Purpose: listener loop and per-event policy choosing tools; resumes from persisted state."""
+import csv
+import json
 import logging
+import os
+import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 
-from src import drift, runtime
+import pandas as pd
+
+from src import drift, policy, runtime
 from src.agent import tools
 from src.agent.client import MarketClient
 from src.agent.evidence import Evidence
 from src.agent.state import State
+from src.features import training_frame
 from src.serving import metrics
+from src.training import registry
 
 log = logging.getLogger("agent")
 TERMINAL = (401, 403, 409, 422)  # never blindly retried
@@ -23,6 +32,7 @@ class Agent:
         self.cfg, self.client, self.state, self.ev, self.sleep = cfg, client, state, ev, sleep
         self.poll = cfg.poll_seconds
         self._poll_err = None
+        self.training = None  # Popen of the retrain subprocess (polling continues while it runs)
         self.status = runtime.state["agent"]
 
     # ---- helpers ----
@@ -39,7 +49,7 @@ class Agent:
 
     def _log(self, action, outcome, s, details, central=True):
         self.status["last_action"] = action
-        self.ev.agent_event(action, outcome, self.cfg.session_id, s.get("event_id") if s else None, self._mv(), details, central)
+        return self.ev.agent_event(action, outcome, self.cfg.session_id, s.get("event_id") if s else None, self._mv(), details, central)
 
     # ---- one poll cycle (testable) ----
     def step(self) -> str:
@@ -62,6 +72,7 @@ class Agent:
         self.poll = s.get("poll_seconds") or self.cfg.poll_seconds
         phase = s.get("phase")
         runtime.ensure_model(self.cfg.model_dir)
+        self.poll_training(s)
         self.resume_pending(s)
         if phase == "WAITING":
             self._set("WAITING")
@@ -132,6 +143,8 @@ class Agent:
         dhash = tools.snapshot_hash(bars)
         self.state.upsert_bars(self._unique_clean(v, bars), eid)
         self.state.settle_forecasts()
+        metrics.EVENTS.inc()
+        metrics.LAST_EVENT_TS.set(time.time())
         if not v.ok:
             metrics.VALIDATION_FAILURES.inc()
         self._log("VALIDATE", "OK" if v.ok else "INVALID", s, {"errors": [list(e) for e in v.errors[:20]], "n_errors": len(v.errors)})
@@ -144,8 +157,10 @@ class Agent:
             self._log("DRIFT_CHECK", "SKIPPED_INVALID_DATA", s, d)
         else:
             d = drift.check(bars, self.state.matured())
-            self._log("DRIFT_CHECK", "DETECTED" if d["detected"] else "NO_DRIFT", s, d)
+            trigger = self._log("DRIFT_CHECK", "DETECTED" if d["detected"] else "NO_DRIFT", s, d)
             self.status["drift_detected"] = d["detected"]
+            self._drift_metrics(d)
+            self.on_drift(s, d, trigger)
             if model is None or runtime_manifest is None or runtime_manifest["trained_through"] > s["as_of"]:
                 reason = "MODEL_UNAVAILABLE"
             else:
@@ -212,3 +227,137 @@ class Agent:
                 self.state.outbox_mark(row["evidence_id"], f"FAILED_{resp.status}")
             else:
                 return  # transient (429/503/transport): retry next cycle
+
+    # ---- drift -> automatic retraining (subprocess; polling never stops) ----
+    def _drift_metrics(self, d):
+        metrics.DRIFT.set(1 if d["detected"] else 0)
+        if d.get("statistic") is not None:
+            metrics.DRIFT_STATISTIC.set(d["statistic"])
+            metrics.DRIFT_RATIO.set(d["statistic"] / d["threshold"])
+        perf = d.get("performance") or {}
+        if perf.get("mean_brier") is not None:
+            metrics.ROLLING_BRIER.set(perf["mean_brier"])
+        metrics.LABELS_MATURED.set(len(self.state.matured(10_000)))
+
+    def on_drift(self, s, d, trigger_eid):
+        n_ev = self.state.next_n("event_n")
+        prev = self.state.kv_get("drift_prev") == "1"
+        self.state.kv_set("drift_prev", "1" if d["detected"] else "0")
+        open_req = self.state.kv_get("retrain")
+        last = int(self.state.kv_get("last_req_n", "-1000"))
+        if d["detected"] and not open_req and (not prev or n_ev - last >= policy.RETRAIN_COOLDOWN_EVENTS):
+            self.request_retrain(s, d, trigger_eid, n_ev)  # every new actionable alert starts retraining
+        elif open_req:
+            self.advance_retrain(s)
+
+    def _history_df(self):
+        return pd.DataFrame(self.state.history())
+
+    def sufficiency(self):
+        df = self._history_df()
+        if len(df) < 40:
+            return {"labels_total": 0, "new_labels": 0, "ok": False, **self._need()}
+        x, _ = training_frame(df)
+        tt = (runtime.state["manifest"] or {}).get("trained_through", "")
+        new = int(sum(1 for d in x.index if d > tt)) if tt else len(x)
+        return {"labels_total": int(len(x)), "new_labels": new, **self._need(),
+                "ok": len(x) >= policy.MIN_LABELS_TOTAL and new >= policy.MIN_NEW_LABELS}
+
+    @staticmethod
+    def _need():
+        return {"min_labels_total": policy.MIN_LABELS_TOTAL, "min_new_labels": policy.MIN_NEW_LABELS}
+
+    def _data_version(self):
+        h = self.state.history()
+        x, _ = training_frame(pd.DataFrame(h)) if len(h) >= 40 else (pd.DataFrame(), None)
+        return {"data_sha256": tools.snapshot_hash(h), "n_bars": len(h), "last_bar": h[-1]["date"] if h else None,
+                "label_cutoff": str(x.index[-1]) if len(x) else None}
+
+    def request_retrain(self, s, d, trigger_eid, n_ev):
+        suff = self.sufficiency()
+        req = {"id": f"rt-{n_ev}", "trigger_evidence_id": trigger_eid, "requested_event": s["event_id"], "kinds": d["kind"]}
+        self.state.kv_set("last_req_n", n_ev)
+        self._log("RETRAIN_REQUESTED", "REQUESTED" if suff["ok"] else "BLOCKED_INSUFFICIENT_LABELS", s,
+                  {**req, "trigger": d["kind"], "data_version": self._data_version(), "sufficiency": suff})
+        self.state.kv_set("retrain", json.dumps(req))
+        metrics.RETRAIN_BLOCKED.set(0 if suff["ok"] else 1)
+        if suff["ok"]:
+            self.start_training(req, s)
+
+    def advance_retrain(self, s):
+        """Blocked request: once enough labels have matured, resume automatically. No-op while a run is in flight."""
+        if self.training is not None:
+            return
+        req = json.loads(self.state.kv_get("retrain"))
+        suff = self.sufficiency()
+        if suff["ok"]:
+            self._log("RETRAIN_REQUESTED", "RESUMED_SUFFICIENT_LABELS", s, {**req, "data_version": self._data_version(), "sufficiency": suff})
+            self.start_training(req, s)
+
+    def start_training(self, req, s):
+        d = os.path.join(self.cfg.state_path, "retrain")
+        os.makedirs(d, exist_ok=True)
+        csv_path, res_path = os.path.join(d, f"{req['id']}.csv"), os.path.join(d, f"{req['id']}.json")
+        hist = self.state.history()
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["date", "open", "high", "low", "close", "volume"])
+            for b in hist:
+                w.writerow([b["date"], repr(b["open"]), repr(b["high"]), repr(b["low"]), repr(b["close"]), b["volume"]])
+        if os.path.exists(res_path):
+            os.remove(res_path)
+        env = {**os.environ, "ROLL_NO": self.cfg.roll_no, "DATA_MODE": "offline", "DATASET_PATH": csv_path, "TRAIN_RESULT_PATH": res_path,
+               "DVC_REV": f"replay:{req['requested_event']}", "MODEL_DIR": self.cfg.model_dir}
+        log_f = open(os.path.join(d, f"{req['id']}.log"), "w")
+        self.training = subprocess.Popen([sys.executable, "-m", "src.training.train"], env=env, stdout=log_f, stderr=subprocess.STDOUT)
+        self.state.kv_set("retrain", json.dumps({**req, "status": "RUNNING", "result": res_path}))
+        metrics.RETRAIN_IN_PROGRESS.set(1)
+        metrics.RETRAIN_BLOCKED.set(0)
+        self._set("RETRAINING", "TRAIN")
+        self._log("TRAIN", "STARTED", s, {**req, "data_version": self._data_version(), "rows": len(hist), "dataset": csv_path})
+
+    def poll_training(self, s):
+        raw = self.state.kv_get("retrain")
+        if self.training is None:
+            if raw and json.loads(raw).get("status") == "RUNNING":  # process died with the old agent: run it again
+                self.state.kv_set("retrain", json.dumps({k: v for k, v in json.loads(raw).items() if k not in ("status", "result")}))
+            return
+        if self.training.poll() is None:
+            return
+        rc, self.training = self.training.returncode, None
+        req = json.loads(self.state.kv_get("retrain"))
+        s = {"event_id": req["requested_event"]}  # evidence belongs to the event that triggered the retrain
+        metrics.RETRAIN_IN_PROGRESS.set(0)
+        try:
+            with open(req["result"], encoding="utf-8") as f:
+                res = json.load(f)
+        except (OSError, ValueError):
+            res = None
+        self.state.kv_set("retrain", "")
+        self.state.kv_set("last_req_n", self.state.kv_get("event_n", "0"))
+        if rc != 0 or res is None:
+            metrics.RETRAINS.labels(outcome="failed").inc()
+            self._log("TRAIN", "FAILED", s, {**req, "returncode": rc, "log": req["result"].replace(".json", ".log")})
+            return
+        m, det = res["manifest"], res["details"]
+        runtime.ensure_model(self.cfg.model_dir)  # pick up a promotion immediately
+        now_serving = runtime.state["manifest"]
+        art = {"model_version": m["model_version"], "model_sha256": m["model_sha256"], "trained_through": m["trained_through"],
+               "data_sha256": m["data_sha256"], "mlflow_run_id": res.get("mlflow_run_id")}
+        self._log("TRAIN", "COMPLETED", s, {**req, **art})
+        self._log("QUALITY_CHECK", "PASSED" if det["passed"] else "FAILED", s,
+                  {"candidate": det.get("candidate"), "incumbent": det.get("incumbent"), "checks": det.get("checks"),
+                   "criteria": det.get("criteria"), "reason": det.get("reason"), "trigger_evidence_id": req["trigger_evidence_id"]})
+        if res["outcome"] == "promoted":
+            metrics.RETRAINS.labels(outcome="promoted").inc()
+            self._log("PROMOTE", "PROMOTED", s, {"old_version": res["incumbent"], "new_version": m["model_version"],
+                                                  "new_sha256": m["model_sha256"], "data_version": m["data_sha256"],
+                                                  "serving_version_after": now_serving["model_version"],
+                                                  "serving_sha256_after": now_serving["model_sha256"],
+                                                  "new_model_is_serving": now_serving["model_version"] == m["model_version"]})
+        else:
+            metrics.RETRAINS.labels(outcome="rejected").inc()
+            self._log("REJECT", "REJECTED", s, {"candidate": m["model_version"], "candidate_sha256": m["model_sha256"],
+                                                 "incumbent_still_serving": now_serving["model_version"] if now_serving else None,
+                                                 "reason": det.get("reason") or [k for k, v in (det.get("checks") or {}).items() if not v]})
+        self._set("IDLE")

@@ -8,7 +8,7 @@ COLUMNS = ["date", "open", "high", "low", "close", "volume"]
 
 
 def load_csv(path: str) -> pd.DataFrame:
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, float_precision="round_trip")
     if "Name" in df:  # raw multi-ticker file: keep NVDA only
         df = df[df["Name"] == "NVDA"]
     return df[COLUMNS].sort_values("date", kind="stable").reset_index(drop=True)

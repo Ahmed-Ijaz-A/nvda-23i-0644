@@ -18,3 +18,4 @@ state/
 # DVC: keep .dvc/config and *.dvc; ignore local cache unless the packaged-cache option is chosen (see DECISIONS D3)
 /.dvc/tmp
 /.dvc/cache
+.playwright-mcp/
