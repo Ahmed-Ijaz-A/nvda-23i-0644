@@ -1,13 +1,13 @@
 {
-  "challenge_path": "",
-  "roll_no": "",
-  "repo_url": "",
-  "plan_path": "",
-  "compose_path": "",
-  "test_command": "",
-  "train_command": "",
-  "evidence_path": "",
-  "prompt_log_path": "",
-  "model_manifest_path": "",
-  "ci_workflow_path": ""
+  "challenge_path": "challenge.md",
+  "roll_no": "23I-0644",
+  "repo_url": "https://github.com/Ahmed-Ijaz-A/nvda-23i-0644",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "make test",
+  "train_command": "make train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml"
 }
